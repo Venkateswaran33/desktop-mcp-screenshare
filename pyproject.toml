@@ -1,3 +1,4 @@
+
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
@@ -5,21 +6,32 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "desktop-mcp-screenshare"
 version = "0.1.0"
-description = "Low-latency MCP server for VS Code with continuous change-gated screen sharing and PyAutoGUI desktop control."
+description = "MCP server with continuous screen sharing, semantic UI automation, and desktop control."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-keywords = ["mcp", "vscode", "screenshare", "pyautogui", "automation", "ai-agent"]
+
+keywords = [
+    "mcp",
+    "vscode",
+    "screenshare",
+    "pyautogui",
+    "automation",
+    "ai-agent",
+    "uiautomation"
+]
+
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: MIT License",
-    "Operating System :: OS Independent",
+    "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
 ]
+
 dependencies = [
     "mcp[cli]>=1.0.0,<2.0.0",
     "mss>=9.0.1",
@@ -28,6 +40,9 @@ dependencies = [
     "numpy>=1.26.0",
     "fastapi>=0.110.0",
     "uvicorn>=0.29.0",
+    "pygetwindow>=0.0.9",
+    "pyperclip>=1.8.2",
+    "uiautomation>=2.0.18; sys_platform == 'win32'",
 ]
 
 [project.scripts]

@@ -1,8 +1,4 @@
----
 
-### 11. `.github/workflows/ci.yml`
-
-```yaml
 name: CI
 
 on:
@@ -10,34 +6,45 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   verify:
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
+
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python-version: ["3.11", "3.12"]
+        python-version: ["3.10", "3.11", "3.12"]
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Set up Python ${{ matrix.python-version }}
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
 
-      - name: Install dependencies
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install project
+        run: python -m pip install -e .
+
+      - name: Verify dependencies
+        run: python -m pip check
+
+      - name: Bytecode compilation
+        run: python -m compileall -q src tests
+
+      - name: Verify headless imports
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          python -c "from desktop_mcp.config import CFG; from desktop_mcp.capture.gate import ChangeGate, fit_size; from desktop_mcp.capture.ring_buffer import FrameRingBuffer; assert fit_size(2560, 1440, 1280) == (1280, 720)"
 
-      - name: Bytecode compile check
-        run: python -m compileall -q src
-
-      - name: Verify headless module imports (gate & ring buffer)
-        env:
-          PYTHONPATH: src
-        run: |
-          python -c "from desktop_mcp.config import CFG; from desktop_mcp.capture.gate import ChangeGate, fit_size; from desktop_mcp.capture.ring_buffer import FrameRingBuffer; assert fit_size(2560, 1440, 1280) == (1280, 720); print('CI checks passed!')"
-          python -m unittest discover -s tests -v
+      - name: Run unit and regression tests
+        run: python -m unittest discover -s tests -v
