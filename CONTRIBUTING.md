@@ -5,7 +5,7 @@ Contributions are welcome! Please follow these guidelines when submitting change
 ## Local Development Setup
 
 ```bash
-git clone [https://github.com/](https://github.com/)<your-username>/desktop-mcp-screenshare.git
+git clone [https://github.com/](https://github.com/)Venkateswaran33/desktop-mcp-screenshare.git
 cd desktop-mcp-screenshare
 python -m venv .venv
 source .venv/bin/activate  # Windows: .venv\Scripts\Activate.ps1
