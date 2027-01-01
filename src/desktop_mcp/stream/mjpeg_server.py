@@ -1,4 +1,6 @@
 import asyncio
+import socket
+import sys
 import threading
 import uvicorn
 from fastapi import FastAPI
@@ -7,10 +9,20 @@ from desktop_mcp.capture.ring_buffer import FrameRingBuffer
 from desktop_mcp.config import CFG
 
 
+def _find_available_port(host: str, start_port: int, max_tries: int = 10) -> int:
+    for offset in range(max_tries):
+        port = start_port + offset
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex((host, port)) != 0:
+                return port
+    return start_port
+
+
 def start_stream_server(buffer: FrameRingBuffer) -> None:
     if not CFG.enable_stream:
         return
 
+    port = _find_available_port(CFG.stream_host, CFG.stream_port)
     app = FastAPI(title="Desktop MCP Live Screen Share")
 
     @app.get("/")
@@ -43,6 +55,7 @@ def start_stream_server(buffer: FrameRingBuffer) -> None:
         )
 
     def _serve() -> None:
-        uvicorn.run(app, host=CFG.stream_host, port=CFG.stream_port, log_level="error")
+        sys.stderr.write(f"Live MJPEG stream available at http://{CFG.stream_host}:{port}\n")
+        uvicorn.run(app, host=CFG.stream_host, port=port, log_level="error")
 
     threading.Thread(target=_serve, name="MJPEGStreamServer", daemon=True).start()
