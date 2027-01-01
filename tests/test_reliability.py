@@ -1,6 +1,7 @@
 import importlib
 import os
 import sys
+import threading
 import types
 import unittest
 from unittest.mock import MagicMock, call, patch
@@ -64,6 +65,57 @@ class FrameBufferTests(unittest.TestCase):
     def test_wait_for_request_raises_on_timeout(self):
         with self.assertRaises(TimeoutError):
             FrameRingBuffer().wait_for_request(1, timeout=0.001)
+
+
+class CaptureWorkerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        pyautogui = types.ModuleType("pyautogui")
+        pyautogui.position = MagicMock()
+        with patch.dict(sys.modules, {"pyautogui": pyautogui}):
+            cls.grabber_module = importlib.import_module("desktop_mcp.capture.grabber")
+        cls.pyautogui = pyautogui
+
+    def test_cursor_probe_failure_is_logged_without_failing_capture(self):
+        grabber = self.grabber_module.ScreenGrabber.__new__(
+            self.grabber_module.ScreenGrabber
+        )
+        grabber._cursor_probe_failed = False
+
+        with patch.object(self.pyautogui, "position", side_effect=RuntimeError("cursor unavailable")):
+            with self.assertLogs("desktop_mcp.capture.grabber", level="ERROR"):
+                self.assertIsNone(grabber._cursor_position())
+
+        self.assertTrue(grabber._cursor_probe_failed)
+
+    def test_capture_worker_retries_after_a_transient_frame_failure(self):
+        grabber = self.grabber_module.ScreenGrabber.__new__(
+            self.grabber_module.ScreenGrabber
+        )
+        grabber.display = DisplayGeometry(1, 0, 0, 100, 100, True)
+        grabber._stop = threading.Event()
+        calls = 0
+
+        class FakeMSS:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def capture_once(_sct, _rect, _period):
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("temporary capture failure")
+            grabber._stop.set()
+
+        grabber._capture_once = capture_once
+        with patch.object(self.grabber_module.mss, "mss", return_value=FakeMSS()):
+            with self.assertLogs("desktop_mcp.capture.grabber", level="ERROR"):
+                grabber._run()
+
+        self.assertEqual(calls, 2)
 
 
 class ConfigurationTests(unittest.TestCase):
