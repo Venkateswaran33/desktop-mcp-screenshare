@@ -19,6 +19,7 @@ class FramePacket:
     diff_score: float
     grab_ms: float
     encode_ms: float
+    request_id: int = 0
 
 
 class FrameRingBuffer:
@@ -42,12 +43,27 @@ class FrameRingBuffer:
                 self._latest.verified_t = t
 
     def get_latest(self, timeout: float = 2.0) -> FramePacket:
+        deadline = time.monotonic() + timeout
         with self._cond:
-            if self._latest is None:
-                self._cond.wait(timeout=timeout)
-            if self._latest is None:
-                raise RuntimeError("Capture thread has not produced any frames.")
+            while self._latest is None:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    raise TimeoutError("Capture thread has not produced any frames.")
+                self._cond.wait(timeout=rem)
             return self._latest
+
+    def wait_for_request(self, request_id: int, timeout: float = 1.0) -> FramePacket:
+        """Waits for a frame captured in response to a specific on-demand request."""
+        deadline = time.monotonic() + timeout
+        with self._cond:
+            while True:
+                cur = self._latest
+                if cur is not None and cur.request_id >= request_id:
+                    return cur
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    raise TimeoutError(f"Timed out waiting for requested frame {request_id}.")
+                self._cond.wait(timeout=rem)
 
     def wait_for_change(self, baseline_id: int, timeout: float = 1.5) -> FramePacket:
         """Waits until ChangeGate accepts a new changed frame after `baseline_id`."""
@@ -59,5 +75,5 @@ class FrameRingBuffer:
                     return cur
                 rem = deadline - time.monotonic()
                 if rem <= 0:
-                    return self._latest  # type: ignore[return-value]
+                    raise TimeoutError(f"No changed frame arrived after frame {baseline_id}.")
                 self._cond.wait(timeout=min(rem, 0.05))

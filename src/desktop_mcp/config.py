@@ -19,16 +19,45 @@ def _load_dotenv() -> None:
 _load_dotenv()
 
 
+def _int_setting(name: str, default: int, minimum: int, maximum: int) -> int:
+    raw = os.getenv(name, str(default))
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from exc
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}, got {value}")
+    return value
+
+
+def _float_setting(name: str, default: float, minimum: float, maximum: float) -> float:
+    raw = os.getenv(name, str(default))
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} must be a number, got {raw!r}") from exc
+    if not minimum <= value <= maximum:
+        raise ValueError(f"{name} must be between {minimum} and {maximum}, got {value}")
+    return value
+
+
+def _bool_setting(name: str, default: bool) -> bool:
+    raw = os.getenv(name, str(default)).strip().lower()
+    if raw not in {"true", "false"}:
+        raise ValueError(f"{name} must be 'true' or 'false', got {raw!r}")
+    return raw == "true"
+
+
 @dataclass(frozen=True)
 class Config:
-    monitor_index: int = int(os.getenv("MONITOR_INDEX", "1"))
-    max_width: int = int(os.getenv("SCREEN_MAX_WIDTH", "1280"))
-    target_fps: int = int(os.getenv("SCREEN_FPS", "10"))
-    jpeg_quality: int = int(os.getenv("JPEG_QUALITY", "75"))
-    enable_stream: bool = os.getenv("ENABLE_LIVE_STREAM", "true").lower() == "true"
+    monitor_index: int = _int_setting("MONITOR_INDEX", 1, 1, 32)
+    max_width: int = _int_setting("SCREEN_MAX_WIDTH", 1600, 320, 8192)
+    target_fps: int = _int_setting("SCREEN_FPS", 15, 1, 60)
+    jpeg_quality: int = _int_setting("JPEG_QUALITY", 80, 40, 95)
+    enable_stream: bool = _bool_setting("ENABLE_LIVE_STREAM", True)
     stream_host: str = os.getenv("STREAM_HOST", "127.0.0.1")
-    stream_port: int = int(os.getenv("STREAM_PORT", "8765"))
-    action_settle_delay: float = float(os.getenv("ACTION_SETTLE_DELAY", "0.25"))
+    stream_port: int = _int_setting("STREAM_PORT", 8765, 1, 65535)
+    action_settle_delay: float = _float_setting("ACTION_SETTLE_DELAY", 0.12, 0.0, 2.0)
 
 
 CFG = Config()

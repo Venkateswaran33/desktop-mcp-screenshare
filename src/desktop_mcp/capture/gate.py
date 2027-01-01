@@ -42,6 +42,41 @@ def apply_privacy_mask(
     return img
 
 
+def overlay_cursor_and_grid(
+    img: Image.Image,
+    display_x: int,
+    display_y: int,
+    display_w: int,
+    display_h: int,
+    cursor_position: tuple[int, int] | None = None,
+) -> Image.Image:
+    """Draws the live mouse cursor crosshair and 100px edge coordinate ticks on the shared frame."""
+    out = img.copy()
+    draw = ImageDraw.Draw(out)
+    w, h = out.size
+
+    for x in range(100, w, 100):
+        draw.line([(x, 0), (x, 8)], fill=(255, 80, 80), width=1)
+        draw.text((x + 2, 2), str(x), fill=(255, 80, 80))
+    for y in range(100, h, 100):
+        draw.line([(0, y), (8, y)], fill=(255, 80, 80), width=1)
+        draw.text((2, y + 2), str(y), fill=(255, 80, 80))
+
+    if cursor_position is not None:
+        mx, my = cursor_position
+        rel_x = (mx - display_x) / float(display_w)
+        rel_y = (my - display_y) / float(display_h)
+        if 0.0 <= rel_x <= 1.0 and 0.0 <= rel_y <= 1.0:
+            sx = int(round(rel_x * (w - 1)))
+            sy = int(round(rel_y * (h - 1)))
+            r = 8
+            draw.ellipse((sx - r, sy - r, sx + r, sy + r), outline=(255, 0, 0), width=2)
+            draw.line([(sx - 12, sy), (sx + 12, sy)], fill=(255, 0, 0), width=2)
+            draw.line([(sx, sy - 12), (sx, sy + 12)], fill=(255, 0, 0), width=2)
+
+    return out
+
+
 def encode_jpeg(img: Image.Image, quality: int = 75) -> bytes:
     if img.mode != "RGB":
         img = img.convert("RGB")

@@ -40,3 +40,4 @@ jobs:
           PYTHONPATH: src
         run: |
           python -c "from desktop_mcp.config import CFG; from desktop_mcp.capture.gate import ChangeGate, fit_size; from desktop_mcp.capture.ring_buffer import FrameRingBuffer; assert fit_size(2560, 1440, 1280) == (1280, 720); print('CI checks passed!')"
+          python -m unittest discover -s tests -v
